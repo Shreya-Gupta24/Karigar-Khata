@@ -1,3 +1,4 @@
+# Karigar Khata — 3-Person / 3-Agent Concurrent Build Plan
 
 > **Source Specifications:**
 > - [system_design_specification.md](file:///d:/Subhraneel/GAVS/Karigar-Khata/essentials/system_design_specification.md) — Domain rules, 6 hard invariants, 8-table schema, `BigInt` fine-gold math, and core workflows.
@@ -16,7 +17,18 @@ To let **3 developers** contribute equally and concurrently without merge confli
 
 ---
 
-## 2. Hard Invariants (All 3 Developers Must Enforce)
+## 2. AI Agent Rules of Engagement (Mandatory for All 3 Agents)
+
+Because 3 AI coding agents will build Tracks A, B, and C concurrently on separate branches, every agent MUST obey these rules:
+1. **Strict File Allowlist:** ONLY create or modify files listed under your assigned Track in Section 5. **NEVER** edit files owned by another track.
+2. **Read-Only Shared Core (Do NOT Edit in Phase 1):** `package.json`, `package-lock.json`, `src/db/schema.ts`, `src/db/index.ts`, `src/db/triggers_and_rls.sql`, `src/lib/gold-math.ts`, `src/lib/auth.ts`, `src/types/contracts.ts`, and `src/lib/i18n.ts` are frozen after Phase 0.
+3. **Standard API Envelope:** Every route in `src/app/api/**` MUST return `ApiResponse<T>` (`{ data: T, error: null }` on success, `{ data: null, error: string }` on failure) with appropriate HTTP status codes, and MUST call `await auth.protect()` + order ownership verification.
+4. **No Unapproved Dependencies:** Do not install new npm packages on feature branches; use only what was installed in Phase 0.
+5. **Preserve Stubs Until Replaced:** Only replace a Phase 0 stub if that file is in your Track's ownership list.
+
+---
+
+## 3. Hard Invariants (All 3 Agents Must Enforce)
 
 1. **Append-Only Ledger:** Never `UPDATE` or `DELETE` `ledger_entries`, `ledger_entry_confirmations`, or `proposal_responses` (enforced by PostgreSQL `BEFORE UPDATE OR DELETE` triggers). Fixes use `entry_type = 'CORRECTION'`.
 2. **Deterministic `BigInt` Microgram Math Only:** All weight, purity (`purity_fineness_ppt`), wastage (`agreed_wastage_bps`), and refiner split math runs in `src/lib/gold-math.ts` using `BigInt`. LLMs never do arithmetic.
@@ -27,9 +39,9 @@ To let **3 developers** contribute equally and concurrently without merge confli
 
 ---
 
-## 3. Phase 0: Shared Foundation & Contract Freeze (Do Together First)
+## 4. Phase 0: Shared Foundation & Contract Freeze (Do Together First)
 
-**Goal:** Establish a compiling, database-connected skeleton on `main` so Phases 1–2 have zero setup or schema conflicts. (1 driver shares screen or pairs with the other 2; ~1.5–2 hours).
+**Goal:** Establish a compiling, database-connected skeleton on `main` so Phases 1–2 have zero setup or schema conflicts. (1 driver/agent sets this up on `main` first; ~1.5–2 hours).
 
 ### Checklist
 - [ ] **Repo & Packages:** Scaffold Next.js (App Router, TypeScript, Tailwind CSS) and install all packages up front so `package.json` and lockfile are frozen:
@@ -41,22 +53,22 @@ To let **3 developers** contribute equally and concurrently without merge confli
 - [ ] **Database Layer (`src/db/`):**
   - `src/db/index.ts` — Drizzle client (`prepare: false` for Supabase Transaction Pooler).
   - `src/db/schema.ts` — All 8 tables (`users`, `job_orders`, `ledger_entries`, `ledger_entry_confirmations`, `agent_proposals`, `proposal_responses`, `refiner_batches`, `refiner_allocations`) using `bigint("...", { mode: "number" })`, enums, and unique constraints.
-  - `src/db/triggers_and_rls.sql` — Immutability triggers, Realtime publication (`ledger_entries`, `ledger_entry_confirmations`, `agent_proposals`, `proposal_responses`), and RLS `SELECT` policies. Run `drizzle-kit push` + execute SQL in Supabase SQL Editor.
+  - `src/db/triggers_and_rls.sql` — Immutability triggers, Realtime publication (`ledger_entries`, `ledger_entry_confirmations`, `agent_proposals`, `proposal_responses`), and RLS `SELECT` policies. **Note for SQL:** `ledger_entry_confirmations` joins through `ledger_entries.id = entry_id` -> `job_orders`, and `proposal_responses` joins through `agent_proposals.id = proposal_id` -> `job_orders` (they do not have `order_id` directly). Run `drizzle-kit push` + execute SQL in Supabase SQL Editor.
 - [ ] **Shared Core Libraries:**
   - `src/lib/gold-math.ts` — Complete `BigInt` microgram math (`computeNetGoldUg`, `computeFineGoldUg`, `formatMicrogramsToGrams`, `gramsStringToMicrograms`, `computeSettlementMetrics`, `computeRefinerAllocations`) + unit tests.
   - `src/lib/auth.ts` — `getCurrentUserWithRole()` and `assertOrderAccess(orderId, userId)`.
-  - `src/types/contracts.ts` — Shared TypeScript interfaces for API payloads/responses and cross-track component props.
-  - `src/lib/i18n.ts` + empty namespace files (`src/lib/i18n/common.ts`, `src/lib/i18n/voice.ts`, `src/lib/i18n/karigar.ts`).
+  - `src/types/contracts.ts` — Frozen TypeScript interfaces (`ApiResponse<T>`, `LedgerEntryDTO`, `ProposalDTO`, `DeadlineAlertCardProps`, `SettlementCardProps`, `ScrapCreditCardProps`, `ContestReasonModalProps`, `KarigarConfirmModalProps`, `AudioPlayerProps`).
+  - `src/lib/i18n.ts` + empty namespace files (`src/lib/i18n/common.ts`, `src/lib/i18n/voice.ts`, `src/lib/i18n/karigar.ts`) re-exported by `src/lib/i18n.ts`.
 - [ ] **Cross-Track Stubs (so all routes/pages compile immediately):**
   - `src/components/shared/OfflineBanner.tsx` (stub)
   - `src/components/ledger/AudioPlayer.tsx` (stub)
   - `src/components/agents/DeadlineAlertCard.tsx`, `SettlementCard.tsx`, `ScrapCreditCard.tsx` (stubs)
-  - `src/components/modals/ContestReasonModal.tsx` (stub)
-  - `src/lib/lyzr.ts` exporting stubbed `triggerSettlementProposal(orderId: string)`
+  - `src/components/modals/ContestReasonModal.tsx`, `KarigarConfirmModal.tsx` (stubs)
+  - `src/lib/lyzr.ts` exporting stubbed `triggerSettlementProposal(orderId: string): Promise<void>`
 
 ---
 
-## 4. Team Ownership Matrix (3 Equal, Disjoint Tracks)
+## 5. Team Ownership Matrix (3 Equal, Disjoint Tracks)
 
 | Track | Developer | Domain Focus | Primary Pages & APIs |
 | :--- | :--- | :--- | :--- |
@@ -94,7 +106,7 @@ To let **3 developers** contribute equally and concurrently without merge confli
 
 ---
 
-## 5. Phased Execution Plan
+## 6. Phased Execution Plan
 
 ### Phase 1: Independent Vertical Slices (Parallel Sprint 1)
 All 3 developers branch off `main` after Phase 0 and build their tracks independently using the frozen contracts in `src/types/contracts.ts`.
@@ -132,9 +144,28 @@ All 3 developers branch off `main` after Phase 0 and build their tracks independ
 
 ---
 
-## 6. Git & Collaboration Rules (To Prevent Conflicts)
+## 7. Git & Collaboration Rules (To Prevent Conflicts)
 
 1. **One Branch Per Track:** `feat/track-a-ledger`, `feat/track-b-voice-ocr`, `feat/track-c-agents-karigar`. Rebase or merge from `main` after each milestone.
 2. **Never Edit Outside Your File List:** If you need a change in another track's file or in `src/types/contracts.ts` / `src/db/schema.ts`, coordinate a quick PR to `main` first so all 3 pull it cleanly.
 3. **Schema & Package Lock:** Do not modify `package.json` or `src/db/schema.ts` on feature branches without syncing with the team; if a DB change is required after Phase 0, generate a Drizzle migration (`npx drizzle-kit generate`) rather than ad-hoc `push`.
 4. **Daily 10-Min Sync:** Confirm API/component contract alignment before merging to `main`.
+
+---
+
+## 8. Copy-Paste Starter Prompts for Each AI Agent
+
+### Agent A (Track A — Core Ledger, Auth, Realtime & Jeweller Ops)
+> Read `essentials/system_design_specification.md`, `essentials/technical_architecture_specification.md`, `essentials/frontend_ui_design_specification.md`, and `essentials/BUILD_PLAN.md`.
+> You are assigned **Track A** on branch `feat/track-a-ledger`.
+> Strictly obey Section 2 (AI Agent Rules of Engagement) and Section 3 (Hard Invariants). ONLY create or edit files listed under **Track A** in Section 5. Do NOT modify `package.json`, `src/db/schema.ts`, `src/lib/gold-math.ts`, `src/types/contracts.ts`, or any Track B/C file. Import cross-track components/helpers via their frozen Phase 0 stubs and `src/types/contracts.ts`. Implement all Track A deliverables and verify TypeScript compilation (`npx tsc --noEmit`).
+
+### Agent B (Track B — Voice, Scale OCR, Offline Queue & Issue Wizard)
+> Read `essentials/system_design_specification.md`, `essentials/technical_architecture_specification.md`, `essentials/frontend_ui_design_specification.md`, and `essentials/BUILD_PLAN.md`.
+> You are assigned **Track B** on branch `feat/track-b-voice-ocr`.
+> Strictly obey Section 2 (AI Agent Rules of Engagement) and Section 3 (Hard Invariants). ONLY create or edit files listed under **Track B** in Section 5. Do NOT modify `package.json`, `src/db/schema.ts`, `src/lib/gold-math.ts`, `src/types/contracts.ts`, or any Track A/C file. Ensure `/jeweller/issue` posts to `POST /api/ledger/entry` matching `src/types/contracts.ts`, enforces TTS readback before submit, and queues offline blobs in IndexedDB (`idb-keyval`) with Cloudinary-first sync. Verify TypeScript compilation (`npx tsc --noEmit`).
+
+### Agent C (Track C — Lyzr Agents, Refiner Flow & Karigar Experience)
+> Read `essentials/system_design_specification.md`, `essentials/technical_architecture_specification.md`, `essentials/frontend_ui_design_specification.md`, and `essentials/BUILD_PLAN.md`.
+> You are assigned **Track C** on branch `feat/track-c-agents-karigar`.
+> Strictly obey Section 2 (AI Agent Rules of Engagement) and Section 3 (Hard Invariants). ONLY create or edit files listed under **Track C** in Section 5. Do NOT modify `package.json`, `src/db/schema.ts`, `src/lib/gold-math.ts`, `src/types/contracts.ts`, or any Track A/B file. Ensure all Lyzr agents only read `gold-math.ts` outputs and write to `agent_proposals`, and that `KarigarConfirmModal` + `/karigar` views follow the mobile-first 48px+ tap target rules. Verify TypeScript compilation (`npx tsc --noEmit`).
