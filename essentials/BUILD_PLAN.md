@@ -2,18 +2,26 @@
 
 > **Source Specifications:**
 > - [system_design_specification.md](file:///d:/Subhraneel/GAVS/Karigar-Khata/essentials/system_design_specification.md) — Domain rules, 6 hard invariants, 8-table schema, `BigInt` fine-gold math, and core workflows.
-> - [technical_architecture_specification.md](file:///d:/Subhraneel/GAVS/Karigar-Khata/essentials/technical_architecture_specification.md) — Tech stack, Clerk + Drizzle + Supabase RLS, repository layout, API contracts, SQL triggers, and env vars.
+> - [technical_architecture_specification.md](file:///d:/Subhraneel/GAVS/Karigar-Khata/essentials/technical_architecture_specification.md) — Tech stack, Clerk + Supabase RLS, API contracts, SQL triggers, and env vars. *(Note: Backend API routes are implemented in Python FastAPI under `backend/` instead of Next.js Route Handlers.)*
 > - [frontend_ui_design_specification.md](file:///d:/Subhraneel/GAVS/Karigar-Khata/essentials/frontend_ui_design_specification.md) — Design tokens, typography, navigation, 5 screen blueprints, and i18n strategy.
 
 ---
 
-## 1. Core Strategy for Zero-Conflict Concurrent Work
+## 1. Repository Layout & Teammate Setup
 
-To let **3 developers** contribute equally and concurrently without merge conflicts:
-1. **Lock shared foundations first (Phase 0):** Initialize the repo, install all npm dependencies, push the 8-table Drizzle schema + Supabase triggers/RLS, implement `src/lib/gold-math.ts`, and freeze TypeScript prop/service contracts in `src/types/contracts.ts` **before** splitting into parallel branches.
-2. **Strict disjoint file ownership:** Every file in `src/` has **one** owner. No two developers edit the same file during parallel sprints.
-3. **Split shared touchpoints by namespace:** Instead of all 3 editing `src/lib/i18n.ts`, each developer owns a dedicated dictionary module (`src/lib/i18n/common.ts`, `src/lib/i18n/voice.ts`, `src/lib/i18n/karigar.ts`) that `src/lib/i18n.ts` re-exports.
-4. **Stub cross-track dependencies in Phase 0:** Any component or service called across tracks (e.g., `OfflineBanner`, `AudioPlayer`, `DeadlineAlertCard`, `SettlementCard`, `triggerSettlementProposal`) gets a typed stub in Phase 0 so every track compiles and runs independently from Day 1.
+```text
+Karigar-Khata/
+├── essentials/                  # Design specs & this build plan
+├── frontend/                    # Next.js 16 (App Router, TS, Tailwind, Clerk, Supabase Realtime)
+│   └── Setup: cd frontend && npm install
+└── backend/                     # Python 3.12 + uv (FastAPI, psycopg, Lyzr, Sarvam, Gemini, Cloudinary)
+    └── Setup: cd backend && uv sync   (add libs with: uv add <pkg>)
+```
+
+### Zero-Conflict Strategy
+1. **Lock shared foundations first (Phase 0):** Freeze `frontend/package.json`, `backend/pyproject.toml` + `backend/uv.lock`, `backend/main.py`, DB schema + triggers/RLS, `gold-math` (`ts` & `py`), `frontend/src/types/contracts.ts`, and cross-track stubs **before** splitting into parallel branches.
+2. **Strict disjoint file ownership:** Every file in `frontend/` and `backend/` has **one** owner. No two agents edit the same file during parallel sprints.
+3. **Split shared touchpoints by namespace:** `frontend/src/lib/i18n.ts` re-exports per-track modules (`common.ts`, `voice.ts`, `karigar.ts`). `backend/main.py` pre-mounts stubbed FastAPI routers in Phase 0 so no track edits `main.py` in Phase 1.
 
 ---
 
@@ -21,9 +29,12 @@ To let **3 developers** contribute equally and concurrently without merge confli
 
 Because 3 AI coding agents will build Tracks A, B, and C concurrently on separate branches, every agent MUST obey these rules:
 1. **Strict File Allowlist:** ONLY create or modify files listed under your assigned Track in Section 5. **NEVER** edit files owned by another track.
-2. **Read-Only Shared Core (Do NOT Edit in Phase 1):** `package.json`, `package-lock.json`, `src/db/schema.ts`, `src/db/index.ts`, `src/db/triggers_and_rls.sql`, `src/lib/gold-math.ts`, `src/lib/auth.ts`, `src/types/contracts.ts`, and `src/lib/i18n.ts` are frozen after Phase 0.
-3. **Standard API Envelope:** Every route in `src/app/api/**` MUST return `ApiResponse<T>` (`{ data: T, error: null }` on success, `{ data: null, error: string }` on failure) with appropriate HTTP status codes, and MUST call `await auth.protect()` + order ownership verification.
-4. **No Unapproved Dependencies:** Do not install new npm packages on feature branches; use only what was installed in Phase 0.
+2. **Read-Only Shared Core (Do NOT Edit in Phase 1):**
+   - `frontend/package.json`, `frontend/package-lock.json`, `frontend/tsconfig.json`
+   - `backend/pyproject.toml`, `backend/uv.lock`, `backend/main.py`
+   - `frontend/src/db/*`, `frontend/src/lib/gold-math.ts`, `backend/app/gold_math.py`, `frontend/src/types/contracts.ts`, `frontend/src/lib/i18n.ts`
+3. **Standard API Envelope & Auth:** Every FastAPI endpoint in `backend/app/routers/**` MUST return `{ "data": <payload>, "error": null }` on success or `{ "data": null, "error": "<message>" }` on failure, verify the Clerk Bearer JWT, and assert `job_orders` ownership (`jeweller_id == user_id` or `karigar_id == user_id`).
+4. **No Unapproved Dependencies:** Do not run `npm install` or `uv add` on feature branches without syncing with the team on `main`.
 5. **Preserve Stubs Until Replaced:** Only replace a Phase 0 stub if that file is in your Track's ownership list.
 
 ---
@@ -31,141 +42,126 @@ Because 3 AI coding agents will build Tracks A, B, and C concurrently on separat
 ## 3. Hard Invariants (All 3 Agents Must Enforce)
 
 1. **Append-Only Ledger:** Never `UPDATE` or `DELETE` `ledger_entries`, `ledger_entry_confirmations`, or `proposal_responses` (enforced by PostgreSQL `BEFORE UPDATE OR DELETE` triggers). Fixes use `entry_type = 'CORRECTION'`.
-2. **Deterministic `BigInt` Microgram Math Only:** All weight, purity (`purity_fineness_ppt`), wastage (`agreed_wastage_bps`), and refiner split math runs in `src/lib/gold-math.ts` using `BigInt`. LLMs never do arithmetic.
+2. **Deterministic Integer-Microgram Math Only:** All weight, purity (`purity_fineness_ppt`), wastage (`agreed_wastage_bps`), and refiner split math runs in `frontend/src/lib/gold-math.ts` (`BigInt`) and `backend/app/gold_math.py` (Python `int`). LLMs never do arithmetic.
 3. **Mandatory Readback Before Save:** Voice STT only pre-fills drafts; TTS readback + parsed weight preview must occur before submission.
 4. **Two-Party Confirmation:** Entries stay `PENDING` until `ledger_entry_confirmations` has `CONFIRMED` from both `JEWELLER` and `KARIGAR`.
 5. **Agents Are Advisors Only:** Lyzr agents write only to `agent_proposals`. State transitions (`SETTLED`, `REFINER_CREDIT`) happen only after both parties `APPROVE` in `proposal_responses`.
-6. **Strict Role & Ownership Checks:** Every protected page, Server Action, and API route calls `await auth.protect()` and verifies `order.jewellerId === userId || order.karigarId === userId`.
+6. **Strict Role & Ownership Checks:** Every FastAPI route verifies the Clerk JWT and checks `order.jeweller_id == user_id or order.karigar_id == user_id`.
 
 ---
 
-## 4. Phase 0: Shared Foundation & Contract Freeze (Do Together First)
-
-**Goal:** Establish a compiling, database-connected skeleton on `main` so Phases 1–2 have zero setup or schema conflicts. (1 driver/agent sets this up on `main` first; ~1.5–2 hours).
+## 4. Phase 0: Shared Foundation & Contract Freeze (Done Before Branching)
 
 ### Checklist
-- [ ] **Repo & Packages:** Scaffold Next.js (App Router, TypeScript, Tailwind CSS) and install all packages up front so `package.json` and lockfile are frozen:
-  - `@clerk/nextjs`, `drizzle-orm`, `postgres`, `drizzle-kit`, `@supabase/supabase-js`
-  - `cloudinary`, `idb-keyval`, `lucide-react`, `zod`, `@google/genai` (for Scale OCR Vision)
-- [ ] **External Dashboards & `.env.local`:**
-  - Configure Clerk + Supabase Third-Party Auth integration.
-  - Create `.env.example` (committed) and share `.env.local` values securely among the 3 devs (Clerk, Supabase `DATABASE_URL` Transaction Pooler, Cloudinary, Sarvam, Gemini, Lyzr).
-- [ ] **Database Layer (`src/db/`):**
-  - `src/db/index.ts` — Drizzle client (`prepare: false` for Supabase Transaction Pooler).
-  - `src/db/schema.ts` — All 8 tables (`users`, `job_orders`, `ledger_entries`, `ledger_entry_confirmations`, `agent_proposals`, `proposal_responses`, `refiner_batches`, `refiner_allocations`) using `bigint("...", { mode: "number" })`, enums, and unique constraints.
-  - `src/db/triggers_and_rls.sql` — Immutability triggers, Realtime publication (`ledger_entries`, `ledger_entry_confirmations`, `agent_proposals`, `proposal_responses`), and RLS `SELECT` policies. **Note for SQL:** `ledger_entry_confirmations` joins through `ledger_entries.id = entry_id` -> `job_orders`, and `proposal_responses` joins through `agent_proposals.id = proposal_id` -> `job_orders` (they do not have `order_id` directly). Run `drizzle-kit push` + execute SQL in Supabase SQL Editor.
-- [ ] **Shared Core Libraries:**
-  - `src/lib/gold-math.ts` — Complete `BigInt` microgram math (`computeNetGoldUg`, `computeFineGoldUg`, `formatMicrogramsToGrams`, `gramsStringToMicrograms`, `computeSettlementMetrics`, `computeRefinerAllocations`) + unit tests.
-  - `src/lib/auth.ts` — `getCurrentUserWithRole()` and `assertOrderAccess(orderId, userId)`.
-  - `src/types/contracts.ts` — Frozen TypeScript interfaces (`ApiResponse<T>`, `LedgerEntryDTO`, `ProposalDTO`, `DeadlineAlertCardProps`, `SettlementCardProps`, `ScrapCreditCardProps`, `ContestReasonModalProps`, `KarigarConfirmModalProps`, `AudioPlayerProps`).
-  - `src/lib/i18n.ts` + empty namespace files (`src/lib/i18n/common.ts`, `src/lib/i18n/voice.ts`, `src/lib/i18n/karigar.ts`) re-exported by `src/lib/i18n.ts`.
-- [ ] **Cross-Track Stubs (so all routes/pages compile immediately):**
-  - `src/components/shared/OfflineBanner.tsx` (stub)
-  - `src/components/ledger/AudioPlayer.tsx` (stub)
-  - `src/components/agents/DeadlineAlertCard.tsx`, `SettlementCard.tsx`, `ScrapCreditCard.tsx` (stubs)
-  - `src/components/modals/ContestReasonModal.tsx`, `KarigarConfirmModal.tsx` (stubs)
-  - `src/lib/lyzr.ts` exporting stubbed `triggerSettlementProposal(orderId: string): Promise<void>`
+- [x] **Frontend (`frontend/`):** Next.js 16 + Tailwind + TypeScript + packages (`@clerk/nextjs`, `@supabase/supabase-js`, `idb-keyval`, `lucide-react`, `zod`, etc.) installed and verified (`npx tsc --noEmit`).
+- [x] **Backend (`backend/`):** Python 3.12 + `uv` initialized with `fastapi[standard]`, `psycopg[binary]`, `python-dotenv`, `httpx`, `cloudinary`, `google-genai`, `pyjwt[crypto]`, and `uv.lock` generated.
+- [x] **Deterministic Gold Math:** `frontend/src/lib/gold-math.ts` (`BigInt`) + `backend/app/gold_math.py` (`int`) implemented and unit-tested.
+- [x] **Contracts & Stubs:** `frontend/src/types/contracts.ts`, `frontend/src/lib/i18n/*`, and frontend component/service stubs created.
+- [ ] **Router Stubs & Shared Auth/DB Helpers (Final Phase 0 prep before pushing `main`):**
+  - `backend/app/routers/{ledger_orders,media_voice,agents_proposals}.py` stubbed and mounted in `backend/main.py`.
+  - `backend/app/db.py` (`psycopg` connection pool / helper) and `backend/app/auth.py` (Clerk JWKS JWT verification dependency).
+  - `frontend/src/lib/api-client.ts` (fetch wrapper attaching Clerk `getToken()` to `NEXT_PUBLIC_API_BASE_URL`).
+- [ ] **External Dashboards & Live DB Provisioning (Run Once):**
+  - Enable **Clerk ↔ Supabase** Third-Party Auth in both dashboards.
+  - Fill `frontend/.env.local` and `backend/.env` (from `.env.example` files) and share privately with teammates.
+  - Push the 8-table schema (`cd frontend; npx drizzle-kit push`) and run `frontend/src/db/triggers_and_rls.sql` in the **Supabase SQL Editor**.
 
 ---
 
 ## 5. Team Ownership Matrix (3 Equal, Disjoint Tracks)
 
-| Track | Developer | Domain Focus | Primary Pages & APIs |
+| Track | Owner | Domain Focus | Branch |
 | :--- | :--- | :--- | :--- |
-| **Track A** | **Dev A** | Auth, Core Ledger, Realtime & Jeweller Operations | `proxy.ts`, `/onboarding`, `/jeweller`, `/jeweller/orders/[id]`, `/api/users/sync`, `/api/orders`, `/api/ledger/entry`, `/api/ledger/confirm`, `useRealtimeLedger`, `LedgerTimeline` |
-| **Track B** | **Dev B** | Voice AI, Scale OCR, Offline Queue & Issue Wizard | `/jeweller/issue`, `/api/upload`, `/api/voice/parse`, `/api/voice/readback`, `/api/scale-ocr`, `cloudinary.ts`, `sarvam.ts`, `scale-ocr.ts`, `offline-queue.ts`, `OfflineBanner`, `VoiceMicButton` |
-| **Track C** | **Dev C** | Lyzr AI Agents, Refiner Flow & Karigar Experience | `/jeweller/refiner`, `/karigar`, `/karigar/orders/[id]`, `/karigar/passport`, `/api/agents/*`, `/api/proposals/respond`, `lyzr.ts`, `KarigarConfirmModal`, `WorkPassportCard`, `PaymentClock` |
+| **Track A** | **Teammate 1** | Auth, Core Ledger, Realtime & Jeweller Ops | `feat/track-a-ledger` |
+| **Track B** | **Teammate 2** | Voice AI, Scale OCR, Offline Queue & Issue Wizard | `feat/track-b-voice-ocr` |
+| **Track C** | **You** | Lyzr AI Agents, Refiner Flow & Karigar Experience | `feat/track-c-agents-karigar` |
 
 ### Exact File Ownership (Zero Overlap)
 
 #### Track A — Core Ledger, Auth, Realtime & Jeweller Ops (`feat/track-a-ledger`)
-- **Middleware & App Shell:** `src/proxy.ts` (or `src/middleware.ts`), `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/onboarding/page.tsx`
-- **Database Seed:** `src/db/seed.ts` (1 Jeweller, 1 Karigar, 3 realistic orders)
-- **Realtime:** `src/lib/supabase-client.ts`, `src/hooks/useRealtimeLedger.ts`
-- **API Routes:** `src/app/api/users/sync/route.ts`, `src/app/api/orders/route.ts`, `src/app/api/ledger/entry/route.ts`, `src/app/api/ledger/confirm/route.ts`
-- **Shared Components:** `src/components/shared/TopNav.tsx`, `src/components/shared/LangToggle.tsx`, `src/components/shared/WeightDisplay.tsx`, `src/components/shared/StatusBadge.tsx`
-- **Ledger Components:** `src/components/ledger/LedgerTimeline.tsx`, `src/components/ledger/EntryCard.tsx`, `src/components/ledger/ScalePhotoViewer.tsx`
-- **Pages:** `src/app/jeweller/page.tsx`, `src/app/jeweller/orders/[id]/page.tsx`
-- **i18n:** `src/lib/i18n/common.ts`
+
+> **IMMEDIATE PRIORITY (Do First Before Writing Any Track A Code):**
+> Before building Track A features, guide Teammate A step-by-step to provision the shared live database & auth so all 3 teammates can connect:
+> 1. **Clerk Setup:** Create/open the Clerk app -> copy `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_JWKS_URL` (from API Keys -> Advanced), and `CLERK_ISSUER` into `frontend/.env.local` and `backend/.env`.
+> 2. **Supabase Setup:** Create/open the Supabase project -> enable **Clerk ↔ Supabase Third-Party Auth** in both dashboards -> copy `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `DATABASE_URL` (Transaction Pooler) into `frontend/.env.local` and `backend/.env`.
+> 3. **Push 8-Table Schema:** Run `cd frontend && npx drizzle-kit push` and verify all 8 tables appear in Supabase.
+> 4. **Apply Immutability Triggers, Realtime & RLS:** Open **Supabase SQL Editor**, paste and execute `frontend/src/db/triggers_and_rls.sql`, and verify that `UPDATE`/`DELETE` on `ledger_entries` raises the append-only exception.
+> 5. **Share Keys:** Instruct Teammate A to securely share the `frontend/.env.local` and `backend/.env` values with Teammate B and Teammate C, then begin Track A coding below.
+
+- **Backend (`backend/`):**
+  - `backend/app/routers/ledger_orders.py` (`/api/users/sync`, `/api/orders`, `/api/ledger/entry`, `/api/ledger/confirm`)
+  - `backend/db/seed.py` (1 Jeweller, 1 Karigar, 3 realistic orders)
+- **Frontend (`frontend/`):**
+  - `frontend/src/proxy.ts` (Clerk middleware), `frontend/src/app/layout.tsx`, `frontend/src/app/page.tsx`, `frontend/src/app/onboarding/page.tsx`
+  - `frontend/src/lib/supabase-client.ts`, `frontend/src/hooks/useRealtimeLedger.ts`
+  - `frontend/src/components/shared/{TopNav,LangToggle,WeightDisplay,StatusBadge}.tsx`
+  - `frontend/src/components/ledger/{LedgerTimeline,EntryCard,ScalePhotoViewer}.tsx`
+  - `frontend/src/app/jeweller/page.tsx`, `frontend/src/app/jeweller/orders/[id]/page.tsx`
+  - `frontend/src/lib/i18n/common.ts`
 
 #### Track B — Voice, Scale OCR, Offline Queue & Issue Wizard (`feat/track-b-voice-ocr`)
-- **Service Libs:** `src/lib/cloudinary.ts`, `src/lib/sarvam.ts`, `src/lib/scale-ocr.ts`, `src/lib/offline-queue.ts`
-- **Hooks:** `src/hooks/useVoiceRecorder.ts`
-- **API Routes:** `src/app/api/upload/route.ts`, `src/app/api/voice/parse/route.ts`, `src/app/api/voice/readback/route.ts`, `src/app/api/scale-ocr/route.ts`
-- **Components:** `src/components/shared/OfflineBanner.tsx`, `src/components/voice/VoiceMicButton.tsx`, `src/components/voice/ReadbackBar.tsx`, `src/components/voice/DiscrepancyAlert.tsx`, `src/components/ledger/AudioPlayer.tsx`
-- **Pages:** `src/app/jeweller/issue/page.tsx` (3-step Voice + Scale Photo wizard + offline IndexedDB queue)
-- **i18n:** `src/lib/i18n/voice.ts`
+- **Backend (`backend/`):**
+  - `backend/app/services/cloudinary_svc.py`, `backend/app/services/sarvam_svc.py`, `backend/app/services/scale_ocr_svc.py`
+  - `backend/app/routers/media_voice.py` (`POST /api/upload`, `POST /api/voice/parse`, `POST /api/voice/readback`, `POST /api/scale-ocr`)
+- **Frontend (`frontend/`):**
+  - `frontend/src/lib/offline-queue.ts`, `frontend/src/hooks/useVoiceRecorder.ts`
+  - `frontend/src/components/shared/OfflineBanner.tsx`
+  - `frontend/src/components/voice/{VoiceMicButton,ReadbackBar,DiscrepancyAlert}.tsx`
+  - `frontend/src/components/ledger/AudioPlayer.tsx`
+  - `frontend/src/app/jeweller/issue/page.tsx` (3-step Voice + Scale Photo wizard + offline IndexedDB queue)
+  - `frontend/src/lib/i18n/voice.ts`
 
 #### Track C — Lyzr Agents, Refiner Flow & Karigar Experience (`feat/track-c-agents-karigar`)
-- **Service Libs:** `src/lib/lyzr.ts` (REST client, Zod output validators, `triggerSettlementProposal` helper)
-- **API Routes:** `src/app/api/agents/settlement/route.ts`, `src/app/api/agents/deadline/route.ts`, `src/app/api/agents/scrap/route.ts`, `src/app/api/proposals/respond/route.ts`
-- **Agent & Modal Components:** `src/components/agents/SettlementCard.tsx`, `src/components/agents/DeadlineAlertCard.tsx`, `src/components/agents/ScrapCreditCard.tsx`, `src/components/modals/KarigarConfirmModal.tsx`, `src/components/modals/ContestReasonModal.tsx`
-- **Passport Components:** `src/components/passport/WorkPassportCard.tsx`, `src/components/passport/PaymentClock.tsx`, `src/components/passport/ExportPdfButton.tsx`
-- **Pages:** `src/app/jeweller/refiner/page.tsx`, `src/app/karigar/page.tsx`, `src/app/karigar/orders/[id]/page.tsx`, `src/app/karigar/passport/page.tsx` (including `@media print` styles)
-- **i18n:** `src/lib/i18n/karigar.ts`
+- **Backend (`backend/`):**
+  - `backend/app/services/lyzr_svc.py` (Lyzr Agent Studio REST client, Pydantic output validation, `trigger_settlement_proposal(order_id)`)
+  - `backend/app/routers/agents_proposals.py` (`POST /api/agents/settlement`, `POST /api/agents/deadline`, `POST /api/agents/scrap`, `POST /api/proposals/respond`)
+- **Frontend (`frontend/`):**
+  - `frontend/src/components/agents/{SettlementCard,DeadlineAlertCard,ScrapCreditCard}.tsx`
+  - `frontend/src/components/modals/{KarigarConfirmModal,ContestReasonModal}.tsx`
+  - `frontend/src/components/passport/{WorkPassportCard,PaymentClock,ExportPdfButton}.tsx`
+  - `frontend/src/app/jeweller/refiner/page.tsx`
+  - `frontend/src/app/karigar/page.tsx`, `frontend/src/app/karigar/orders/[id]/page.tsx`, `frontend/src/app/karigar/passport/page.tsx`
+  - `frontend/src/lib/i18n/karigar.ts`
 
 ---
 
 ## 6. Phased Execution Plan
 
 ### Phase 1: Independent Vertical Slices (Parallel Sprint 1)
-All 3 developers branch off `main` after Phase 0 and build their tracks independently using the frozen contracts in `src/types/contracts.ts`.
+All 3 developers branch off `main` after Phase 0 and build their tracks independently.
+- **Track A:** Clerk `proxy.ts`, `/onboarding`, `POST /api/orders`, `POST /api/ledger/entry` (idempotency + optional 5-min fallback OTP at `INSERT`), `POST /api/ledger/confirm`, `useRealtimeLedger`, `LedgerTimeline`, `/jeweller`, `/jeweller/orders/[id]`.
+- **Track B:** Cloudinary upload (`resource_type="video"` for audio), Sarvam `saaras:v4` STT + `bulbul` TTS, Gemini Vision Scale OCR, `offline-queue.ts` (IndexedDB `idb-keyval`), `OfflineBanner`, and the 3-step `/jeweller/issue` wizard.
+- **Track C:** `lyzr_svc.py` + `/api/agents/{settlement,deadline,scrap}` (deterministic `gold_math.py` first -> read-only metrics to Lyzr -> save to `agent_proposals`), `/api/proposals/respond` (dual-approval state transitions), `SettlementCard`, `DeadlineAlertCard`, `ScrapCreditCard`, `KarigarConfirmModal`, `/jeweller/refiner`, and `/karigar` + `/karigar/passport`.
 
-- **Dev A:**
-  1. Set up Clerk middleware (`proxy.ts`), `/onboarding` role/language sync (`/api/users/sync`), and `src/db/seed.ts`.
-  2. Implement `/api/orders`, `/api/ledger/entry` (idempotency key, `BigInt` math, optional 5-min fallback OTP at `INSERT`, atomic transaction for entry + Jeweller confirmation), and `/api/ledger/confirm` (authenticated device + fallback OTP verification).
-  3. Build `TopNav`, `LangToggle`, `WeightDisplay`, `StatusBadge`, `useRealtimeLedger`, `LedgerTimeline`, `EntryCard`, and `/jeweller` + `/jeweller/orders/[id]`.
-- **Dev B:**
-  1. Implement `cloudinary.ts` (`resource_type: "video"` for audio, `"image"` for photos) and `/api/upload`.
-  2. Implement `sarvam.ts` (`saaras:v4` codemix STT + `bulbul` TTS) and `/api/voice/parse` + `/api/voice/readback`.
-  3. Implement `scale-ocr.ts` (Vision LLM -> numeric grams/ug + confidence) and `/api/scale-ocr`.
-  4. Build `useVoiceRecorder` (30s cap), `VoiceMicButton`, `ReadbackBar`, `DiscrepancyAlert`, `AudioPlayer`, `offline-queue.ts` (IndexedDB via `idb-keyval`), `OfflineBanner`, and the 3-step `/jeweller/issue` wizard.
-- **Dev C:**
-  1. Implement `lyzr.ts` with Zod-validated structured responses for Settlement, Deadline Guardian, and Scrap-to-Refiner agents.
-  2. Implement `/api/agents/settlement`, `/api/agents/deadline`, `/api/agents/scrap` (calling `gold-math.ts` first, passing read-only metrics to Lyzr, writing to `agent_proposals`), and `/api/proposals/respond` (dual-approval state transitions for `SETTLED` + `payment_clock_started_at` and `REFINER_CREDIT`).
-  3. Build `SettlementCard`, `DeadlineAlertCard`, `ScrapCreditCard`, `KarigarConfirmModal`, `ContestReasonModal`, and `/jeweller/refiner`.
-  4. Build mobile-first `/karigar` (with bottom nav + live confirmation modal), `/karigar/orders/[id]`, and `/karigar/passport` (`WorkPassportCard`, `PaymentClock`, `ExportPdfButton` + `@media print`).
-
-### Phase 2: Integration & Cross-Track Wiring (Merge + Sprint 2)
-1. **Merge Order to `main`:**
-   - Merge **Track A** first (core layout, auth, ledger APIs, timeline).
-   - Merge **Track B** second (replaces `OfflineBanner` and `AudioPlayer` stubs; `/jeweller/issue` now posts to real `/api/ledger/entry`).
-   - Merge **Track C** third (replaces agent card & modal stubs; `/api/ledger/confirm` now invokes real `triggerSettlementProposal`).
-2. **Cross-Track Wiring Verification:**
-   - `/jeweller/issue` (Dev B) -> `/api/ledger/entry` (Dev A) -> Supabase Realtime -> `KarigarConfirmModal` (Dev C) on `/karigar`.
-   - Karigar confirms `RETURN_FINISHED` (Dev A `/api/ledger/confirm`) -> `triggerSettlementProposal` (Dev C) -> `SettlementCard` renders on both `/jeweller/orders/[id]` and `/karigar/orders/[id]`.
-   - `/jeweller` (Dev A) displays `DeadlineAlertCard` (Dev C) with working "Run Deadline Guardian" and "Copy Customer WhatsApp Draft".
+### Phase 2: Integration & Cross-Track Wiring
+1. **Merge Order to `main`:** `feat/track-a-ledger` -> `feat/track-b-voice-ocr` -> `feat/track-c-agents-karigar`.
+2. **Cross-Track Verification:**
+   - `/jeweller/issue` (Track B) -> `POST /api/ledger/entry` (Track A) -> Supabase Realtime -> `KarigarConfirmModal` (Track C) on `/karigar`.
+   - Karigar confirms `RETURN_FINISHED` (Track A) -> `trigger_settlement_proposal` (Track C) -> `SettlementCard` on both `/jeweller/orders/[id]` and `/karigar/orders/[id]`.
+   - `/jeweller` (Track A) renders `DeadlineAlertCard` (Track C).
 
 ### Phase 3: End-to-End Verification & Polish
-1. **Immutability & Security Check:** Verify `UPDATE`/`DELETE` on `ledger_entries`, `ledger_entry_confirmations`, and `proposal_responses` fail at the PostgreSQL level; verify `auth.protect()` and ownership checks reject cross-user requests.
-2. **Two-Session Live Handshake Test:** Jeweller on desktop + Karigar on mobile/incognito: Voice + Scale Photo issue -> discrepancy check -> TTS readback -> Karigar live modal confirm -> `RETURN_FINISHED` -> Settlement Proposal -> dual `APPROVE` -> `SETTLED` + Payment Clock starts on `/karigar/passport`.
-3. **Offline Queue Test:** Toggle browser offline on `/jeweller/issue`, submit entry with photo + audio, reconnect, and verify Cloudinary-first upload + single `idempotency_key` persistence.
-4. **Refiner Batch Test:** Log scrap batch on `/jeweller/refiner`, verify `BigInt` largest-remainder allocation sums to exact recovered fine gold, and approve `REFINER_CREDIT`.
+1. **Immutability & Security Check:** Verify `UPDATE`/`DELETE` fail on append-only tables; verify Clerk JWT + ownership checks reject unauthorized users.
+2. **Two-Session Live Handshake Test:** Jeweller on desktop + Karigar on mobile/incognito: Voice + Scale Photo issue -> discrepancy check -> TTS readback -> Karigar confirm -> `RETURN_FINISHED` -> Settlement Proposal -> dual `APPROVE` -> `SETTLED` + Payment Clock.
+3. **Offline Queue Test:** Submit `/jeweller/issue` offline, reconnect, verify Cloudinary-first upload + single `idempotency_key` persistence.
+4. **Refiner Batch Test:** Log scrap batch on `/jeweller/refiner`, verify `gold_math.py` largest-remainder sum equals recovered fine gold, and approve `REFINER_CREDIT`.
 
 ---
 
-## 7. Git & Collaboration Rules (To Prevent Conflicts)
+## 7. Copy-Paste Starter Prompts for Each AI Agent
 
-1. **One Branch Per Track:** `feat/track-a-ledger`, `feat/track-b-voice-ocr`, `feat/track-c-agents-karigar`. Rebase or merge from `main` after each milestone.
-2. **Never Edit Outside Your File List:** If you need a change in another track's file or in `src/types/contracts.ts` / `src/db/schema.ts`, coordinate a quick PR to `main` first so all 3 pull it cleanly.
-3. **Schema & Package Lock:** Do not modify `package.json` or `src/db/schema.ts` on feature branches without syncing with the team; if a DB change is required after Phase 0, generate a Drizzle migration (`npx drizzle-kit generate`) rather than ad-hoc `push`.
-4. **Daily 10-Min Sync:** Confirm API/component contract alignment before merging to `main`.
-
----
-
-## 8. Copy-Paste Starter Prompts for Each AI Agent
-
-### Agent A (Track A — Core Ledger, Auth, Realtime & Jeweller Ops)
+### Agent A (`feat/track-a-ledger`)
 > Read `essentials/system_design_specification.md`, `essentials/technical_architecture_specification.md`, `essentials/frontend_ui_design_specification.md`, and `essentials/BUILD_PLAN.md`.
 > You are assigned **Track A** on branch `feat/track-a-ledger`.
-> Strictly obey Section 2 (AI Agent Rules of Engagement) and Section 3 (Hard Invariants). ONLY create or edit files listed under **Track A** in Section 5. Do NOT modify `package.json`, `src/db/schema.ts`, `src/lib/gold-math.ts`, `src/types/contracts.ts`, or any Track B/C file. Import cross-track components/helpers via their frozen Phase 0 stubs and `src/types/contracts.ts`. Implement all Track A deliverables and verify TypeScript compilation (`npx tsc --noEmit`).
+> **IMMEDIATE PRIORITY:** Before writing any Track A application code, walk the user step-by-step through the **IMMEDIATE PRIORITY** checklist in Section 5 (Clerk + Supabase Third-Party Auth setup, filling `frontend/.env.local` & `backend/.env`, running `cd frontend && npx drizzle-kit push`, executing `frontend/src/db/triggers_and_rls.sql` in Supabase SQL Editor, and sharing the env keys with the team).
+> Once the live DB & auth foundation is verified, strictly obey Section 2 (AI Agent Rules of Engagement) and Section 3 (Hard Invariants). ONLY create or edit files listed under **Track A** in Section 5. Implement backend routes in `backend/app/routers/ledger_orders.py` (FastAPI) and frontend UI in `frontend/src/`. Do NOT modify `package.json`, `pyproject.toml`, `backend/main.py`, `gold-math`, `contracts.ts`, or any Track B/C file. Verify with `cd frontend && npx tsc --noEmit` and `cd backend && uv run python -m py_compile app/routers/ledger_orders.py`.
 
-### Agent B (Track B — Voice, Scale OCR, Offline Queue & Issue Wizard)
+### Agent B (`feat/track-b-voice-ocr`)
 > Read `essentials/system_design_specification.md`, `essentials/technical_architecture_specification.md`, `essentials/frontend_ui_design_specification.md`, and `essentials/BUILD_PLAN.md`.
 > You are assigned **Track B** on branch `feat/track-b-voice-ocr`.
-> Strictly obey Section 2 (AI Agent Rules of Engagement) and Section 3 (Hard Invariants). ONLY create or edit files listed under **Track B** in Section 5. Do NOT modify `package.json`, `src/db/schema.ts`, `src/lib/gold-math.ts`, `src/types/contracts.ts`, or any Track A/C file. Ensure `/jeweller/issue` posts to `POST /api/ledger/entry` matching `src/types/contracts.ts`, enforces TTS readback before submit, and queues offline blobs in IndexedDB (`idb-keyval`) with Cloudinary-first sync. Verify TypeScript compilation (`npx tsc --noEmit`).
+> Strictly obey Section 2 (AI Agent Rules of Engagement) and Section 3 (Hard Invariants). ONLY create or edit files listed under **Track B** in Section 5. Implement media/voice/OCR endpoints in `backend/app/routers/media_voice.py` (FastAPI) and frontend wizard/offline queue in `frontend/src/`. Do NOT modify `package.json`, `pyproject.toml`, `backend/main.py`, `gold-math`, `contracts.ts`, or any Track A/C file. Verify with `cd frontend && npx tsc --noEmit` and `cd backend && uv run python -m py_compile app/routers/media_voice.py`.
 
-### Agent C (Track C — Lyzr Agents, Refiner Flow & Karigar Experience)
+### Agent C (`feat/track-c-agents-karigar`)
 > Read `essentials/system_design_specification.md`, `essentials/technical_architecture_specification.md`, `essentials/frontend_ui_design_specification.md`, and `essentials/BUILD_PLAN.md`.
 > You are assigned **Track C** on branch `feat/track-c-agents-karigar`.
-> Strictly obey Section 2 (AI Agent Rules of Engagement) and Section 3 (Hard Invariants). ONLY create or edit files listed under **Track C** in Section 5. Do NOT modify `package.json`, `src/db/schema.ts`, `src/lib/gold-math.ts`, `src/types/contracts.ts`, or any Track A/B file. Ensure all Lyzr agents only read `gold-math.ts` outputs and write to `agent_proposals`, and that `KarigarConfirmModal` + `/karigar` views follow the mobile-first 48px+ tap target rules. Verify TypeScript compilation (`npx tsc --noEmit`).
+> Strictly obey Section 2 (AI Agent Rules of Engagement) and Section 3 (Hard Invariants). ONLY create or edit files listed under **Track C** in Section 5. Implement Lyzr agents & proposal endpoints in `backend/app/routers/agents_proposals.py` (FastAPI) and Karigar/Refiner UI in `frontend/src/`. Do NOT modify `package.json`, `pyproject.toml`, `backend/main.py`, `gold-math`, `contracts.ts`, or any Track A/B file. Verify with `cd frontend && npx tsc --noEmit` and `cd backend && uv run python -m py_compile app/routers/agents_proposals.py`.
