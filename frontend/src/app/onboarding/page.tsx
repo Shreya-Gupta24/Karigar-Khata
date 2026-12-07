@@ -1,0 +1,228 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth, useUser, UserButton } from "@clerk/nextjs";
+import { Hammer, Store, Scale } from "lucide-react";
+import { apiFetch } from "@/lib/api-client";
+import { getDictionary } from "@/lib/i18n";
+import { LangToggle } from "@/components/shared/LangToggle";
+import type { SupportedLang, UserRole } from "@/types/contracts";
+
+interface UserProfile {
+  id: string;
+  name: string;
+  phone: string;
+  role: UserRole;
+  preferredLang: SupportedLang;
+}
+
+export default function OnboardingPage() {
+  const router = useRouter();
+  const { getToken, isLoaded, isSignedIn } = useAuth();
+  const { user } = useUser();
+
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("+91");
+  const [role, setRole] = useState<UserRole>("JEWELLER");
+  const [lang, setLang] = useState<SupportedLang>("en-IN");
+  const [loadingExisting, setLoadingExisting] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const t = getDictionary(lang);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+    let cancelled = false;
+
+    async function loadProfile() {
+      try {
+        const token = await getToken();
+        const res = await apiFetch<UserProfile | null>("/api/users/me", token);
+        if (!cancelled && res.data) {
+          setName(res.data.name);
+          setPhone(res.data.phone);
+          setRole(res.data.role);
+          setLang(res.data.preferredLang);
+        } else if (!cancelled && user) {
+          setName(user.fullName || user.firstName || "");
+        }
+      } catch {
+        if (!cancelled && user) {
+          setName(user.fullName || user.firstName || "");
+        }
+      } finally {
+        if (!cancelled) setLoadingExisting(false);
+      }
+    }
+
+    void loadProfile();
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, isSignedIn, getToken, user]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!name.trim() || phone.trim().length < 5) {
+      setError("Please enter your name and valid phone number.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const token = await getToken();
+      const res = await apiFetch<UserProfile>("/api/users/sync", token, {
+        method: "POST",
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: phone.trim(),
+          role,
+          preferredLang: lang,
+        }),
+      });
+      if (res.error || !res.data) {
+        setError(res.error ?? "Failed to save profile.");
+        return;
+      }
+      router.push(res.data.role === "JEWELLER" ? "/jeweller" : "/karigar");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Network error while saving profile."
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[#FAF9F6] text-stone-900">
+      <header className="border-b border-stone-200 bg-white">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-700 text-white">
+              <Scale className="h-4 w-4" />
+            </span>
+            <span className="font-bold">{t.appName}</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <LangToggle lang={lang} onChange={setLang} />
+            <UserButton />
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-xl px-4 py-10">
+        <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
+          <h1 className="text-xl font-bold text-stone-900">
+            {t.onboardingTitle}
+          </h1>
+          <p className="mt-1 text-sm text-stone-600">{t.onboardingSubtitle}</p>
+
+          {loadingExisting ? (
+            <div className="py-10 text-center text-sm text-stone-500">
+              Loading profile...
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                  Your Role
+                </label>
+                <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setRole("JEWELLER")}
+                    className={`flex min-h-[72px] items-center gap-3 rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                      role === "JEWELLER"
+                        ? "border-amber-600 bg-amber-50 text-amber-900 ring-1 ring-amber-600"
+                        : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                    }`}
+                  >
+                    <Store className="h-5 w-5 shrink-0 text-amber-700" />
+                    <div>
+                      <div className="text-sm font-bold">{t.roleJeweller}</div>
+                      <div className="text-xs text-stone-500">
+                        Issue gold &amp; manage orders
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRole("KARIGAR")}
+                    className={`flex min-h-[72px] items-center gap-3 rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                      role === "KARIGAR"
+                        ? "border-amber-600 bg-amber-50 text-amber-900 ring-1 ring-amber-600"
+                        : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                    }`}
+                  >
+                    <Hammer className="h-5 w-5 shrink-0 text-amber-700" />
+                    <div>
+                      <div className="text-sm font-bold">{t.roleKarigar}</div>
+                      <div className="text-xs text-stone-500">
+                        Verify weights &amp; Work Passport
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="onboarding-name"
+                  className="block text-xs font-semibold uppercase tracking-wide text-stone-600"
+                >
+                  Display / Shop Name
+                </label>
+                <input
+                  id="onboarding-name"
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g., Ananya Jewellers or Raju Das"
+                  className="mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="onboarding-phone"
+                  className="block text-xs font-semibold uppercase tracking-wide text-stone-600"
+                >
+                  Mobile Number
+                </label>
+                <input
+                  id="onboarding-phone"
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+919830011223"
+                  className="mt-1.5 w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2.5 font-mono text-sm text-stone-900 focus:border-amber-600 focus:outline-none"
+                />
+              </div>
+
+              {error && (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full min-h-[48px] rounded-xl bg-amber-700 px-4 py-3 text-sm font-semibold text-white hover:bg-amber-800 disabled:opacity-60 cursor-pointer"
+              >
+                {saving ? "Saving..." : t.saveProfile}
+              </button>
+            </form>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
