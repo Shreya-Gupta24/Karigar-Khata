@@ -1,69 +1,146 @@
-import Image from "next/image";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { auth } from "@clerk/nextjs/server";
+import { Show, SignInButton, SignUpButton } from "@clerk/nextjs";
+import { eq } from "drizzle-orm";
+import { Scale, ShieldCheck, Mic, ArrowRight } from "lucide-react";
+import { db, users } from "@/db";
 
-export default function Home() {
+async function AuthGate() {
+  const { userId } = await auth();
+  if (userId) {
+    const [existing] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    if (!existing) {
+      redirect("/onboarding");
+    }
+    if (existing.role === "JEWELLER") {
+      redirect("/jeweller");
+    }
+    redirect("/karigar");
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <Show when="signed-out">
+      <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col">
+        <header className="border-b border-stone-200 bg-white">
+          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-700 text-white">
+                <Scale className="h-5 w-5" />
+              </span>
+              <span className="text-lg font-bold tracking-tight">
+                Karigar Khata
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <SignInButton mode="modal">
+                <button
+                  type="button"
+                  className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50 cursor-pointer"
+                >
+                  Sign In
+                </button>
+              </SignInButton>
+              <SignUpButton mode="modal">
+                <button
+                  type="button"
+                  className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800 cursor-pointer"
+                >
+                  Get Started
+                </button>
+              </SignUpButton>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-14">
+          <div className="max-w-2xl space-y-6">
+            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+              BIS 916 Fine-Gold Ledger · Two-Party Verified
+            </span>
+            <h1 className="text-4xl font-bold tracking-tight text-stone-900 sm:text-5xl">
+              Every milligram of gold, confirmed by both Jeweller &amp; Karigar.
+            </h1>
+            <p className="text-base leading-relaxed text-stone-600 sm:text-lg">
+              Replace paper khata notebooks and verbal wastage disputes with a
+              voice-first, append-only digital fine-gold ledger, scale photo
+              proof, and a portable Karigar Work Passport.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <SignUpButton mode="modal">
+                <button
+                  type="button"
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-amber-700 px-6 py-3 text-sm font-semibold text-white shadow-xs hover:bg-amber-800 cursor-pointer"
+                >
+                  Open Your Khata
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </SignUpButton>
+              <SignInButton mode="modal">
+                <button
+                  type="button"
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-stone-300 bg-white px-6 py-3 text-sm font-semibold text-stone-800 hover:bg-stone-50 cursor-pointer"
+                >
+                  Sign In to Existing Account
+                </button>
+              </SignInButton>
+            </div>
+          </div>
+
+          <div className="mt-14 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-xl border border-stone-200 bg-white p-5">
+              <ShieldCheck className="h-6 w-6 text-emerald-700" />
+              <h2 className="mt-3 text-sm font-bold text-stone-900">
+                Append-Only &amp; Two-Party
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-stone-600">
+                Database triggers prohibit edits or deletes. Every issue and
+                return stays pending until both parties confirm.
+              </p>
+            </div>
+            <div className="rounded-xl border border-stone-200 bg-white p-5">
+              <Mic className="h-6 w-6 text-amber-700" />
+              <h2 className="mt-3 text-sm font-bold text-stone-900">
+                Voice + Scale Photo Proof
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-stone-600">
+                Speak in Bengali, Hindi, or English with mandatory audio
+                readback and digital weighing-scale OCR verification.
+              </p>
+            </div>
+            <div className="rounded-xl border border-stone-200 bg-white p-5">
+              <Scale className="h-6 w-6 text-indigo-800" />
+              <h2 className="mt-3 text-sm font-bold text-stone-900">
+                Exact Microgram Gold Math
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-stone-600">
+                Deterministic BIS fineness (916, 750, 585, 999) reconciliation
+                and proportional refiner scrap recovery.
+              </p>
+            </div>
+          </div>
+        </main>
+      </div>
+    </Show>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] text-stone-600 text-sm">
+          Checking session...
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      }
+    >
+      <AuthGate />
+    </Suspense>
   );
 }
