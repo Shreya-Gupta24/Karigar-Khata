@@ -286,6 +286,7 @@ def respond_to_proposal(
                                                 """,
                                                 (le_id, alloc_id),
                                             )
+                conn.commit()
     except psycopg.errors.UniqueViolation:
         return _err("You have already responded to this proposal", status_code=409)
 

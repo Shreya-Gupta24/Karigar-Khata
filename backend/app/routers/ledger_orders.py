@@ -576,6 +576,7 @@ def create_ledger_entry(
                     """,
                     (inserted["id"], user_id),
                 )
+            conn.commit()
 
     result = {
         "entryId": str(inserted["id"]),
@@ -654,6 +655,7 @@ def confirm_ledger_entry(
                             """,
                             (order_id,),
                         )
+                conn.commit()
     except psycopg.errors.UniqueViolation:
         return _err("You have already recorded a confirmation for this entry", status_code=409)
 

@@ -612,6 +612,7 @@ def run_scrap_to_refiner(
                         ),
                     )
                     saved_allocations.append(cur.fetchone())
+        conn.commit()
 
     proposals: list[dict] = []
     for alloc in saved_allocations:
