@@ -1,4 +1,5 @@
 from app.services.lyzr_svc import (
+    LyzrRateLimiter,
     compute_settlement_metrics_from_rows,
     _extract_json_block,
 )
@@ -32,5 +33,14 @@ assert metrics["formatted"]["issuedGrams"] == "23.0366"
 # 2. JSON fence extraction from Lyzr response
 parsed = _extract_json_block('```json\n{"statusLabel": "OK", "summaryEn": "Done"}\n```')
 assert parsed == {"statusLabel": "OK", "summaryEn": "Done"}
+
+# 3. Lyzr rate limiter: per-session cooldown + per-minute + per-day caps
+limiter = LyzrRateLimiter(max_per_minute=2, max_per_day=3, cooldown_seconds=30)
+assert limiter.allow("settlement:ord-1", now=100.0) is True
+assert limiter.allow("settlement:ord-1", now=110.0) is False  # cooldown (30s)
+assert limiter.allow("settlement:ord-2", now=115.0) is True   # different session
+assert limiter.allow("settlement:ord-3", now=120.0) is False  # max_per_minute=2 hit
+assert limiter.allow("settlement:ord-3", now=161.0) is True   # minute window reset (3rd day call)
+assert limiter.allow("settlement:ord-4", now=222.0) is False  # max_per_day=3 hit
 
 print("All lyzr_svc unit tests passed!")

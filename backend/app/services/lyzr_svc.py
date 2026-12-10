@@ -1,7 +1,10 @@
+from collections import deque
 from datetime import datetime, timezone
 import json
 import os
 import re
+import threading
+import time
 from typing import Any
 import httpx
 from pydantic import BaseModel, Field
@@ -11,6 +14,55 @@ from app.gold_math import compute_refiner_allocations, format_micrograms_to_gram
 
 LYZR_CHAT_URL = os.getenv(
     "LYZR_API_URL", "https://agent-prod.studio.lyzr.ai/v3/inference/chat/"
+)
+
+
+class LyzrRateLimiter:
+    """
+    Thread-safe sliding-window + per-session cooldown limiter to protect Lyzr credits.
+    When limits are reached, callers fall back to deterministic narratives.
+    """
+
+    def __init__(
+        self,
+        max_per_minute: int = 6,
+        max_per_day: int = 60,
+        cooldown_seconds: int = 60,
+    ):
+        self.max_per_minute = max_per_minute
+        self.max_per_day = max_per_day
+        self.cooldown_seconds = cooldown_seconds
+        self._lock = threading.Lock()
+        self._minute_calls: deque[float] = deque()
+        self._day_calls: deque[float] = deque()
+        self._session_last_call: dict[str, float] = {}
+
+    def allow(self, key: str, now: float | None = None) -> bool:
+        ts = time.monotonic() if now is None else now
+        with self._lock:
+            while self._minute_calls and ts - self._minute_calls[0] >= 60.0:
+                self._minute_calls.popleft()
+            while self._day_calls and ts - self._day_calls[0] >= 86400.0:
+                self._day_calls.popleft()
+
+            last_for_key = self._session_last_call.get(key)
+            if last_for_key is not None and (ts - last_for_key) < self.cooldown_seconds:
+                return False
+            if len(self._minute_calls) >= self.max_per_minute:
+                return False
+            if len(self._day_calls) >= self.max_per_day:
+                return False
+
+            self._minute_calls.append(ts)
+            self._day_calls.append(ts)
+            self._session_last_call[key] = ts
+            return True
+
+
+_lyzr_rate_limiter = LyzrRateLimiter(
+    max_per_minute=int(os.getenv("LYZR_MAX_CALLS_PER_MINUTE", "6")),
+    max_per_day=int(os.getenv("LYZR_MAX_CALLS_PER_DAY", "60")),
+    cooldown_seconds=int(os.getenv("LYZR_COOLDOWN_SECONDS", "60")),
 )
 
 
@@ -169,6 +221,9 @@ def _call_lyzr_agent(
     api_key = os.getenv("LYZR_API_KEY", "").strip()
     agent_id = os.getenv(agent_id_env, "").strip()
     if not api_key or not agent_id:
+        return None
+
+    if not _lyzr_rate_limiter.allow(f"{agent_id_env}:{session_id}"):
         return None
 
     try:
