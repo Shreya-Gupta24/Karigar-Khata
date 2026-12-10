@@ -72,7 +72,10 @@ export default function KarigarOrderDetailPage() {
   }, [isLoaded, isSignedIn, orderId, getToken]);
 
   useEffect(() => {
-    void fetchDetail();
+    const id = setTimeout(() => {
+      void fetchDetail();
+    }, 0);
+    return () => clearTimeout(id);
   }, [fetchDetail]);
 
   const { syncState } = useRealtimeLedger({

@@ -60,7 +60,10 @@ export default function JewellerRefinerPage() {
   }, [isLoaded, isSignedIn, getToken]);
 
   useEffect(() => {
-    void loadData();
+    const id = setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => clearTimeout(id);
   }, [loadData]);
 
   const selectedItems = useMemo(

@@ -9,7 +9,6 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
-  FileCheck2,
   Sparkles,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
@@ -111,7 +110,10 @@ export default function KarigarDashboardPage() {
   }, [isLoaded, isSignedIn, getToken, router]);
 
   useEffect(() => {
-    void loadDashboard();
+    const id = setTimeout(() => {
+      void loadDashboard();
+    }, 0);
+    return () => clearTimeout(id);
   }, [loadDashboard]);
 
   const { syncState } = useRealtimeLedger({

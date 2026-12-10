@@ -68,7 +68,10 @@ export default function KarigarPassportPage() {
   }, [isLoaded, isSignedIn, getToken]);
 
   useEffect(() => {
-    void loadPassport();
+    const id = setTimeout(() => {
+      void loadPassport();
+    }, 0);
+    return () => clearTimeout(id);
   }, [loadPassport]);
 
   return (
