@@ -1,9 +1,10 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
-import { Show, SignInButton, SignUpButton } from "@clerk/nextjs";
+import { Show } from "@clerk/nextjs";
 import { eq } from "drizzle-orm";
-import { Scale, ShieldCheck, Mic, ArrowRight } from "lucide-react";
+import { Scale, ShieldCheck, Mic, ArrowRight, Phone, Mail } from "lucide-react";
 import { db, users } from "@/db";
 
 async function AuthGate() {
@@ -38,22 +39,18 @@ async function AuthGate() {
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <SignInButton mode="modal">
-                <button
-                  type="button"
-                  className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50 cursor-pointer"
-                >
-                  Sign In
-                </button>
-              </SignInButton>
-              <SignUpButton mode="modal">
-                <button
-                  type="button"
-                  className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800 cursor-pointer"
-                >
-                  Get Started
-                </button>
-              </SignUpButton>
+              <Link
+                href="/sign-in"
+                className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+              >
+                Sign In
+              </Link>
+              <Link
+                href="/sign-up"
+                className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
+              >
+                Get Started
+              </Link>
             </div>
           </div>
         </header>
@@ -73,24 +70,26 @@ async function AuthGate() {
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <SignUpButton mode="modal">
-                <button
-                  type="button"
-                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-amber-700 px-6 py-3 text-sm font-semibold text-white shadow-xs hover:bg-amber-800 cursor-pointer"
-                >
-                  Open Your Khata
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-              </SignUpButton>
-              <SignInButton mode="modal">
-                <button
-                  type="button"
-                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-stone-300 bg-white px-6 py-3 text-sm font-semibold text-stone-800 hover:bg-stone-50 cursor-pointer"
-                >
-                  Sign In to Existing Account
-                </button>
-              </SignInButton>
+              <Link
+                href="/sign-up?method=phone"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-amber-700 px-6 py-3 text-sm font-semibold text-white shadow-xs hover:bg-amber-800"
+              >
+                <Phone className="h-4 w-4" />
+                Continue with Mobile OTP
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/sign-in?method=email"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-stone-300 bg-white px-6 py-3 text-sm font-semibold text-stone-800 hover:bg-stone-50"
+              >
+                <Mail className="h-4 w-4" />
+                Sign In with Email
+              </Link>
             </div>
+            <p className="text-xs text-stone-500">
+              Karigars without an email address can sign up and log in using
+              only their Indian mobile number (+91) OTP.
+            </p>
           </div>
 
           <div className="mt-14 grid grid-cols-1 gap-4 sm:grid-cols-3">

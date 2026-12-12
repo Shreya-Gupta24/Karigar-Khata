@@ -95,8 +95,12 @@ export default function JewellerDashboardPage() {
     try {
       const token = await getToken();
       const meRes = await apiFetch<UserProfile | null>("/api/users/me", token);
-      if (!meRes.data) {
+      if (meRes.error === null && meRes.data === null) {
         router.replace("/onboarding");
+        return;
+      }
+      if (meRes.error || !meRes.data) {
+        setError(meRes.error ?? "Could not verify user session. Please retry.");
         return;
       }
       if (meRes.data.role === "KARIGAR") {
@@ -118,8 +122,8 @@ export default function JewellerDashboardPage() {
 
       if (karigarsRes.data) {
         setKarigars(karigarsRes.data);
-        if (karigarsRes.data.length > 0 && !karigarId) {
-          setKarigarId(karigarsRes.data[0].id);
+        if (karigarsRes.data.length > 0) {
+          setKarigarId((prev) => prev || karigarsRes.data![0].id);
         }
       }
     } catch (err) {
@@ -129,10 +133,16 @@ export default function JewellerDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [isLoaded, isSignedIn, getToken, router, karigarId]);
+  }, [isLoaded, isSignedIn, getToken, router]);
+
+  const [nowMs, setNowMs] = useState<number | null>(null);
 
   useEffect(() => {
-    void loadDashboard();
+    const id = window.setTimeout(() => {
+      setNowMs(Date.now());
+      void loadDashboard();
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [loadDashboard]);
 
   const { syncState } = useRealtimeLedger({
@@ -144,7 +154,6 @@ export default function JewellerDashboardPage() {
     let totalFineOutUg = 0;
     let pendingConfirmations = 0;
     let weddingRisks = 0;
-    const nowMs = Date.now();
     const seventyTwoHoursMs = 72 * 60 * 60 * 1000;
 
     for (const o of orders) {
@@ -152,7 +161,7 @@ export default function JewellerDashboardPage() {
         totalFineOutUg += o.issuedFineUg;
       }
       pendingConfirmations += o.pendingKarigarCount;
-      if (o.status !== "SETTLED") {
+      if (o.status !== "SETTLED" && nowMs !== null) {
         const dueMs = new Date(o.dueDate).getTime();
         const wedMs = o.weddingDate ? new Date(o.weddingDate).getTime() : null;
         if (
@@ -164,7 +173,7 @@ export default function JewellerDashboardPage() {
       }
     }
     return { totalFineOutUg, pendingConfirmations, weddingRisks };
-  }, [orders]);
+  }, [orders, nowMs]);
 
   const filteredOrders = useMemo(() => {
     if (statusFilter === "ALL") return orders;

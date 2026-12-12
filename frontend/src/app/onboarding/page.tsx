@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth, useUser, UserButton } from "@clerk/nextjs";
-import { Hammer, Store, Scale } from "lucide-react";
+import { CheckCircle2, Hammer, Store, Scale } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import { getDictionary } from "@/lib/i18n";
 import { LangToggle } from "@/components/shared/LangToggle";
@@ -21,6 +21,8 @@ export default function OnboardingPage() {
   const router = useRouter();
   const { getToken, isLoaded, isSignedIn } = useAuth();
   const { user } = useUser();
+
+  const verifiedClerkPhone = user?.primaryPhoneNumber?.phoneNumber ?? null;
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("+91");
@@ -40,17 +42,34 @@ export default function OnboardingPage() {
       try {
         const token = await getToken();
         const res = await apiFetch<UserProfile | null>("/api/users/me", token);
-        if (!cancelled && res.data) {
+        if (cancelled) return;
+
+        if (res.error) {
+          setError(res.error);
+        }
+
+        if (res.data) {
           setName(res.data.name);
           setPhone(res.data.phone);
           setRole(res.data.role);
           setLang(res.data.preferredLang);
-        } else if (!cancelled && user) {
-          setName(user.fullName || user.firstName || "");
+        } else if (user) {
+          setName((prev) => prev || user.fullName || user.firstName || "");
+          if (user.primaryPhoneNumber?.phoneNumber) {
+            setPhone(user.primaryPhoneNumber.phoneNumber);
+            // Users signing in via mobile OTP without email are typically Karigars
+            if (!user.primaryEmailAddress) {
+              setRole("KARIGAR");
+              setLang("bn-IN");
+            }
+          }
         }
       } catch {
         if (!cancelled && user) {
-          setName(user.fullName || user.firstName || "");
+          setName((prev) => prev || user.fullName || user.firstName || "");
+          if (user.primaryPhoneNumber?.phoneNumber) {
+            setPhone(user.primaryPhoneNumber.phoneNumber);
+          }
         }
       } finally {
         if (!cancelled) setLoadingExisting(false);
@@ -189,12 +208,20 @@ export default function OnboardingPage() {
               </div>
 
               <div>
-                <label
-                  htmlFor="onboarding-phone"
-                  className="block text-xs font-semibold uppercase tracking-wide text-stone-600"
-                >
-                  Mobile Number
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="onboarding-phone"
+                    className="block text-xs font-semibold uppercase tracking-wide text-stone-600"
+                  >
+                    Mobile Number
+                  </label>
+                  {verifiedClerkPhone && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Verified via OTP
+                    </span>
+                  )}
+                </div>
                 <input
                   id="onboarding-phone"
                   type="tel"

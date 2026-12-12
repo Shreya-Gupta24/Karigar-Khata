@@ -105,7 +105,10 @@ export default function JewellerOrderDetailPage() {
   }, [isLoaded, isSignedIn, orderId, getToken]);
 
   useEffect(() => {
-    void fetchDetail();
+    const id = window.setTimeout(() => {
+      void fetchDetail();
+    }, 0);
+    return () => window.clearTimeout(id);
   }, [fetchDetail]);
 
   const { syncState } = useRealtimeLedger({
@@ -119,11 +122,8 @@ export default function JewellerOrderDetailPage() {
     [data]
   );
 
-  useEffect(() => {
-    if (correctableEntries.length > 0 && !correctsEntryId) {
-      setCorrectsEntryId(correctableEntries[0].id);
-    }
-  }, [correctableEntries, correctsEntryId]);
+  const selectedCorrectsEntryId =
+    correctsEntryId || correctableEntries[0]?.id || "";
 
   const metrics = useMemo(() => {
     if (!data) return null;
@@ -153,7 +153,7 @@ export default function JewellerOrderDetailPage() {
       return;
     }
 
-    if (!correctionReason.trim() || !correctsEntryId) {
+    if (!correctionReason.trim() || !selectedCorrectsEntryId) {
       setError("Select an entry and provide a reason for the correction.");
       return;
     }
@@ -173,7 +173,7 @@ export default function JewellerOrderDetailPage() {
           grossWeightUg: grossUg,
           nonGoldWeightUg: 0,
           purityFinenessPpt: data.order.purityFinenessPpt,
-          correctsEntryId,
+          correctsEntryId: selectedCorrectsEntryId,
           adjustmentDirection,
           correctionReason: correctionReason.trim(),
         }),
@@ -379,7 +379,7 @@ export default function JewellerOrderDetailPage() {
                   Entry to Adjust
                 </label>
                 <select
-                  value={correctsEntryId}
+                  value={selectedCorrectsEntryId}
                   onChange={(e) => setCorrectsEntryId(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
                 >

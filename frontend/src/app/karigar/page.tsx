@@ -66,8 +66,12 @@ export default function KarigarDashboardPage() {
         preferredLang: SupportedLang;
       } | null>("/api/users/me", token);
 
-      if (!meRes.data) {
+      if (meRes.error === null && meRes.data === null) {
         router.replace("/onboarding");
+        return;
+      }
+      if (meRes.error || !meRes.data) {
+        setError(meRes.error ?? "Could not verify user session. Please retry.");
         return;
       }
       if (meRes.data.role === "JEWELLER") {
@@ -208,7 +212,7 @@ export default function KarigarDashboardPage() {
                       {new Date(order.dueDate).toLocaleDateString("en-IN")}
                     </p>
                   </div>
-                  <OrderStatusBadge status={order.status} />
+                  <OrderStatusBadge status={order.status} lang={lang} />
                 </div>
 
                 <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-3">

@@ -129,7 +129,7 @@ export default function KarigarOrderDetailPage() {
                     Agreed Wastage {(data.order.agreedWastageBps / 100).toFixed(2)}%
                   </p>
                 </div>
-                <OrderStatusBadge status={data.order.status} />
+                <OrderStatusBadge status={data.order.status} lang={lang} />
               </div>
 
               {pendingConfirmations.length > 0 && (

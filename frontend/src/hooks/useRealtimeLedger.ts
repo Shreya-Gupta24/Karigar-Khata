@@ -24,7 +24,9 @@ export function useRealtimeLedger({
   const { getToken, isSignedIn } = useAuth();
   const [syncState, setSyncState] = useState<RealtimeSyncState>("connecting");
   const onUpdateRef = useRef(onUpdate);
-  onUpdateRef.current = onUpdate;
+  useEffect(() => {
+    onUpdateRef.current = onUpdate;
+  }, [onUpdate]);
 
   useEffect(() => {
     if (!enabled || !isSignedIn) {
