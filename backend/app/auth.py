@@ -39,6 +39,7 @@ def get_current_user_id(
         decode_kwargs: dict = {
             "algorithms": ["RS256"],
             "options": {"verify_aud": False},
+            "leeway": 15,
         }
         if issuer:
             decode_kwargs["issuer"] = issuer
