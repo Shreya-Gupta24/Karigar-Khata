@@ -80,7 +80,7 @@ export default function KarigarPassportPage() {
         <TopNav role="KARIGAR" lang={lang} onLangChange={setLang} />
       </div>
 
-      <main className="mx-auto max-w-3xl space-y-6 px-4 py-6">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link
             href="/karigar"
@@ -130,7 +130,7 @@ export default function KarigarPassportPage() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white print:hidden">
-        <div className="mx-auto grid max-w-3xl grid-cols-3">
+        <div className="mx-auto grid max-w-5xl grid-cols-3">
           <Link
             href="/karigar"
             className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-xs font-bold text-stone-600"

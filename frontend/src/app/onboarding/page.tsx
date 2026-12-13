@@ -119,7 +119,7 @@ export default function OnboardingPage() {
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-stone-900">
       <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-700 text-white">
               <Scale className="h-4 w-4" />
@@ -133,8 +133,9 @@ export default function OnboardingPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-xl px-4 py-10">
-        <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+          <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs lg:col-span-7">
           <h1 className="text-xl font-bold text-stone-900">
             {t.onboardingTitle}
           </h1>
@@ -248,6 +249,69 @@ export default function OnboardingPage() {
               </button>
             </form>
           )}
+          </div>
+
+          <aside className="rounded-2xl border border-amber-200 bg-white p-6 shadow-xs lg:col-span-5 space-y-4">
+            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+              {role === "JEWELLER" ? t.shopView : t.karigarView}
+            </span>
+            <h2 className="text-lg font-bold text-stone-900">
+              {role === "JEWELLER"
+                ? "Your Shop Counter Workspace"
+                : "Your Karigar Workshop Ledger"}
+            </h2>
+            <ul className="space-y-2.5 text-sm text-stone-600">
+              {role === "JEWELLER" ? (
+                <>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <span>
+                      Issue 22K916 / 18K750 gold using voice + weighing-scale
+                      photo OCR.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <span>
+                      Track wedding-date risk alerts and proportional refiner
+                      scrap recovery.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <span>
+                      Works offline via IndexedDB queue and syncs live once
+                      online.
+                    </span>
+                  </li>
+                </>
+              ) : (
+                <>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <span>
+                      Verify every issued &amp; returned weight in your
+                      preferred language with audio readback.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <span>
+                      Approve or contest settlement proposals — no entries can
+                      be silently altered.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                    <span>
+                      Build a printable Work Passport &amp; track active
+                      post-settlement payment clocks.
+                    </span>
+                  </li>
+                </>
+              )}
+            </ul>
+          </aside>
         </div>
       </main>
     </div>

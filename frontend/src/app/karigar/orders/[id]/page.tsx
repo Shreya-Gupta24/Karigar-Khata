@@ -97,7 +97,7 @@ export default function KarigarOrderDetailPage() {
         syncState={syncState}
       />
 
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-5">
+      <main className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
         <Link
           href="/karigar"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 hover:text-stone-900"

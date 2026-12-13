@@ -301,7 +301,7 @@ export function OtpAuthCard({
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-stone-900 flex flex-col">
       <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3.5">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-2 text-stone-900">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-700 text-white">
               <Scale className="h-5 w-5" />
@@ -321,9 +321,9 @@ export function OtpAuthCard({
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-8">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-8 sm:px-6 lg:px-8">
         {useClerkWidget ? (
-          <div className="space-y-4">
+          <div className="mx-auto w-full max-w-md space-y-4">
             <button
               type="button"
               onClick={() => setUseClerkWidget(false)}
@@ -341,7 +341,45 @@ export function OtpAuthCard({
             </div>
           </div>
         ) : (
-          <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+            {/* Left info panel (desktop context) */}
+            <div className="order-2 space-y-5 lg:order-1 lg:col-span-6">
+              <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                Built for Bowbazar &amp; Indian Jewellery Workshops
+              </span>
+              <h2 className="text-2xl font-bold tracking-tight text-stone-900 sm:text-3xl">
+                Transparent gold tracking for both Shop Counter &amp; Bench.
+              </h2>
+              <p className="text-sm leading-relaxed text-stone-600">
+                Sign in securely with your mobile number OTP or email address.
+                Both the Jeweller and Karigar share one immutable timeline with
+                photo &amp; voice proof.
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-stone-200 bg-white p-4">
+                  <div className="text-xs font-bold text-amber-800">
+                    For Karigars (No Email Needed)
+                  </div>
+                  <p className="mt-1 text-xs text-stone-600">
+                    Verify weights in Bengali, Hindi, or English and build your
+                    portable Work Passport.
+                  </p>
+                </div>
+                <div className="rounded-xl border border-stone-200 bg-white p-4">
+                  <div className="text-xs font-bold text-emerald-700">
+                    For Jewellers
+                  </div>
+                  <p className="mt-1 text-xs text-stone-600">
+                    Voice-to-ledger gold issues, wedding deadline alerts, and
+                    refiner scrap batch splits.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Auth Card (appears first on mobile) */}
+            <div className="order-1 mx-auto w-full max-w-md lg:order-2 lg:col-span-6 lg:max-w-lg">
+              <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xs sm:p-7">
             <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
               <ShieldCheck className="h-4 w-4" />
               <span>Two-Party Verified Gold Ledger</span>
@@ -514,6 +552,8 @@ export function OtpAuthCard({
                 Use standard Clerk {mode === "sign-in" ? "sign-in" : "sign-up"}{" "}
                 widget instead
               </button>
+            </div>
+              </div>
             </div>
           </div>
         )}

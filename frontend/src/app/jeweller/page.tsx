@@ -262,7 +262,7 @@ export default function JewellerDashboardPage() {
         syncState={syncState}
       />
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         {/* Top KPI Strip (3 Cards) */}
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
@@ -386,7 +386,7 @@ export default function JewellerDashboardPage() {
             {t.noOrders}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {filteredOrders.map((order) => (
               <Link
                 key={order.id}

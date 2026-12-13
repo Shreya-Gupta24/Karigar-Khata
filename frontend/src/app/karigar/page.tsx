@@ -143,7 +143,7 @@ export default function KarigarDashboardPage() {
         syncState={syncState}
       />
 
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-5">
+      <main className="mx-auto max-w-5xl space-y-5 px-4 py-5 sm:px-6 lg:px-8">
         {error && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {error}
@@ -237,7 +237,7 @@ export default function KarigarDashboardPage() {
 
       {/* Mobile Bottom Nav (min-h-[56px]) */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white">
-        <div className="mx-auto grid max-w-3xl grid-cols-3">
+        <div className="mx-auto grid max-w-5xl grid-cols-3">
           <button
             type="button"
             onClick={() => setTab("ledger")}
