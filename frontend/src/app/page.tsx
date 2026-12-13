@@ -90,7 +90,7 @@ async function AuthGate() {
                   className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-amber-700 px-6 py-3 text-sm font-semibold text-white shadow-xs hover:bg-amber-800"
                 >
                   <Phone className="h-4 w-4" />
-                  Continue with Mobile OTP
+                  Continue with Mobile Number
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
@@ -103,7 +103,7 @@ async function AuthGate() {
               </div>
               <p className="text-xs text-stone-500">
                 Karigars without an email address can sign up and log in using
-                only their Indian mobile number (+91) OTP.
+                only their Indian mobile number (+91) and password — 100% free.
               </p>
 
               <div className="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-3">

@@ -55,9 +55,12 @@ export default function OnboardingPage() {
           setLang(res.data.preferredLang);
         } else if (user) {
           setName((prev) => prev || user.fullName || user.firstName || "");
-          if (user.primaryPhoneNumber?.phoneNumber) {
-            setPhone(user.primaryPhoneNumber.phoneNumber);
-            // Users signing in via mobile OTP without email are typically Karigars
+          const usernameMatch = user.username?.match(/^k(\d{10,15})$/);
+          const inferredPhone =
+            user.primaryPhoneNumber?.phoneNumber ??
+            (usernameMatch ? `+${usernameMatch[1]}` : null);
+          if (inferredPhone) {
+            setPhone(inferredPhone);
             if (!user.primaryEmailAddress) {
               setRole("KARIGAR");
               setLang("bn-IN");
@@ -67,8 +70,12 @@ export default function OnboardingPage() {
       } catch {
         if (!cancelled && user) {
           setName((prev) => prev || user.fullName || user.firstName || "");
-          if (user.primaryPhoneNumber?.phoneNumber) {
-            setPhone(user.primaryPhoneNumber.phoneNumber);
+          const usernameMatch = user.username?.match(/^k(\d{10,15})$/);
+          const inferredPhone =
+            user.primaryPhoneNumber?.phoneNumber ??
+            (usernameMatch ? `+${usernameMatch[1]}` : null);
+          if (inferredPhone) {
+            setPhone(inferredPhone);
           }
         }
       } finally {
